@@ -16,6 +16,10 @@ The repository holds three things:
    Planning Commission's Conditional Use motions on food, drink and entertainment premises decided from January
    2010 on: 5,049 conditions from 352 motions (motions decided 14 Jan 2010 to 3 Sep 2026). Each result links to
    the adopted motion at the page where the condition starts. Live at **(https://permits.kartikeyjandial.com)**.
+   A search that names an address or a street also shows, above the conditions and apart from them, the San
+   Francisco Entertainment Commission's permit application records there: 442 records submitted 16 Jan 2019 to
+   20 Jul 2026, from the Commission's response to a public-records request, with the permit status (withdrawn
+   and denied applications among them) and the dates the city's public dataset does not have.
    Every result card has a "Wrong or missing? Tell me" e-mail link, and page views are counted by Vercel Web
    Analytics without cookies (see [The conditions search](#the-conditions-search)).
 2. **A rules engine** that reads the San Francisco Planning Code controls and the public record for an address
@@ -367,8 +371,10 @@ holdout re-run was $0.93.
   service it is. Memos made before then read it as a Bar; stored reports are not recomputed, so those still do.
 - **San Francisco only** for memos. The checklist covers 10 cities from a catalog in which 184 of 305 entries are
   marked "estimated" (fees and timelines not confirmed on the agency page).
-- **The conditions search** covers Conditional Use motions only: not Entertainment Commission permits, Board of
-  Appeals decisions, ABC licence conditions, building permits or approvals without a motion. 21 conditions could
+- **The conditions search** covers Conditional Use motions only: not the conditions of Entertainment Commission
+  permits, Board of Appeals decisions, ABC licence conditions, building permits or approvals without a motion.
+  The Entertainment Commission permit records it shows beside an address are a list as of 19 Nov 2026 with no
+  conditions of their own, no date on a withdrawal or a denial, and no issuance date before 2023. 21 conditions could
   not be read cleanly and link to the motion page instead. The business-type labels come from an AI classifier
   and an AI review, not a person.
 - **The opposition flag** (whether neighbours opposed a case) stays off: it passed 13 of 30 in a check of its readings.

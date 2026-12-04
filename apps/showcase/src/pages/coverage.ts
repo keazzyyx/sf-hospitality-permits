@@ -6,9 +6,11 @@
 // quality" and "Motions left out" sections) as the page loads, as the live coverage.html does.
 
 import { coverageFacts, coverageSentences, day, markdownSection, renderMarkdown } from "@conditions/coverage";
+import { STANDARD_CONDITIONS_NOTE, entertainmentDay, entertainmentNotes } from "@conditions/entertainment";
+import type { EntertainmentData } from "@conditions/entertainment";
 import localSections from "virtual:coverage-sections";
 import { setPageTitle } from "../core/brand";
-import { dataUrl, searchPage } from "../core/paths";
+import { dataUrl, entertainmentUrl, searchPage } from "../core/paths";
 import { SITE } from "../core/site";
 import { loadConditions } from "../core/search/load";
 import type { ConditionsData } from "../core/search/types";
@@ -45,6 +47,10 @@ sheet.innerHTML = `
       <div data-coverage-review></div>
     </section>
     <div class="cov-detail" data-coverage-detail></div>
+    <section class="cov-section cov-prose" aria-labelledby="entertainment" data-coverage-entertainment hidden>
+      <h2 class="cov-h2" id="entertainment">Entertainment Commission permit records</h2>
+      <div data-coverage-entertainment-body></div>
+    </section>
     <p class="cov-foot">${back}</p>
   </div>`;
 shell.main.append(sheet);
@@ -190,6 +196,41 @@ function detail(): Promise<void> {
     });
 }
 
+// ---- Entertainment Commission permit records: a separate list, with its own coverage ---------------------------------
+const entertainmentSection = find("[data-coverage-entertainment]");
+const entertainmentBox = find("[data-coverage-entertainment-body]");
+/** What the records are, where they come from, what they leave out and how a search finds one: from the records
+ *  file itself, so the numbers are the ones the search shows. Without the file the section stays away. */
+function entertainment(): Promise<void> {
+  return fetch(entertainmentUrl())
+    .then(response => (response.ok ? (response.json() as Promise<EntertainmentData>) : null))
+    .then(d => {
+      if (!d || !Array.isArray(d.records) || !d.statuses || !Array.isArray(d.standard_conditions) || !d.source) return;
+      const statuses = Object.entries(d.statuses)
+        .map(([status, k]) => `<tr><td>${esc(status)}</td><td>${n(k)}</td></tr>`)
+        .join("");
+      entertainmentBox.innerHTML =
+        `<p>A separate list from the conditions. The search shows its records above the conditions when what is typed names an address or a street a record is at. They are never counted among the conditions, and the filters do not apply to them.</p>` +
+        entertainmentNotes(d).map(line => `<p>${esc(line)}</p>`).join("") +
+        scroll(
+          "Entertainment Commission permit records by status",
+          `<table class="cov-table"><thead><tr><th scope="col">Permit status on the Commission's list</th><th scope="col">Records</th></tr></thead><tbody>${statuses}` +
+            `<tr><td><b>All records</b>, at ${n(d.addresses)} addresses</td><td><b>${n(d.count)}</b></td></tr>` +
+            `<tr><td>With an issuance date (${esc(entertainmentDay(d.issued_from))} to ${esc(entertainmentDay(d.issued_to))})</td><td>${n(d.with_issue_date)}</td></tr></tbody></table>`,
+        ) +
+        `<h3 id="entertainment-standard-conditions">What every one of these permits requires</h3>` +
+        `<ol>${d.standard_conditions.map(line => `<li>${esc(line)}</li>`).join("")}</ol>` +
+        `<p>${esc(STANDARD_CONDITIONS_NOTE)}</p>` +
+        `<h3 id="entertainment-search">How a record is found</h3>` +
+        `<ul><li>By its address: the house number followed by the street, with or without the street type (1225 Folsom, 1225 Folsom St).</li>` +
+        `<li>By its street: the name with its type (Valencia St), or the name as the whole search (Valencia).</li>` +
+        `<li>A street name among other words is not a street search, so an ordinary word that is also a street never brings records up.</li></ul>` +
+        `<p>The list is the Commission's spreadsheet ${esc(d.source.file)}, dated ${esc(entertainmentDay(d.source.exported))}, row for row. ${esc(d.source.scope)} It also holds a few Billiard or Pool Tables and Mechanical Amusement Device permits on the same records.</p>`;
+      entertainmentSection.hidden = false;
+    })
+    .catch(() => {});
+}
+
 function load(fresh = false): Promise<void> {
   return loadConditions(dataUrl(), __DATA_FACTS__.bytes, { fresh })
     .then(d => {
@@ -201,7 +242,7 @@ function load(fresh = false): Promise<void> {
 
 // everything under the numbers is shown once both parts are in (or cannot be), and the address's target is then
 // far enough down to go to
-void Promise.all([load(), detail()]).then(() => {
+void Promise.all([load(), detail(), entertainment()]).then(() => {
   rest.hidden = false;
   goToTarget();
 });

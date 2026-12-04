@@ -61,7 +61,7 @@ export function coverageSentences(data) {
   return [
     `Included: Conditional Use motions decided ${day(f.decidedFrom)} to ${day(f.decidedTo)} ` +
       `for food, drink or entertainment premises, ${picked}${others}.`,
-    "Not included: Entertainment Commission permits, Board of Appeals decisions, state alcohol licence (ABC) " +
+    "Not included: Entertainment Commission conditions, Board of Appeals decisions, state alcohol licence (ABC) " +
       "conditions, building permits, approvals without a motion.",
     `Known gaps: the ${f.reviewed ? "review" : "classifier"} can be wrong, ${count(f.unreadable, "condition")} ` +
       `${f.unreadable === 1 ? "is" : "are"} unreadable, and nothing after ${after} is here.`,

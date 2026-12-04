@@ -95,8 +95,8 @@ def small_site() -> tuple[dict[str, bytes], dict]:
         B.fingerprinted_name("data/conditions.json", text): text.encode(),
         B.fingerprinted_name("coverage.md", "# Coverage\n"): b"# Coverage\n",
     }
-    for stem, ext in (("motions", "json"), ("sf-streets", "bin")):
-        body = b'{"points":[]}' if ext == "json" else b"SFG1"
+    for stem, ext in (("motions", "json"), ("sf-streets", "bin"), ("entertainment", "json")):
+        body = b"SFG1" if ext == "bin" else b'{"records":[]}' if stem == "entertainment" else b'{"points":[]}'
         files[f"assets/{stem}.{hashlib.sha256(body).hexdigest()[:12]}.{ext}"] = body
     return files, data
 
@@ -354,6 +354,15 @@ def test_the_c_build(tmp_path: Path, fake_stage: None) -> None:
     # the map's motions: the points only
     (motions,) = (out / "assets").glob("motions.*.json")
     assert list(json.loads(motions.read_text())) == ["points"]
+    # the Entertainment Commission permit records: the repository's file, byte for byte, named by its content, and
+    # the page loads it by that name
+    (records,) = (out / "assets").glob("entertainment.*.json")
+    assert records.read_bytes() == B.ENTERTAINMENT.read_bytes()
+    assert (
+        records.name == B.fingerprinted_name(B.ENTERTAINMENT_REL, B.ENTERTAINMENT.read_text()).split("/")[1]
+    )
+    assert f"/assets/{records.name}" in bundles + index
+    assert "Entertainment Commission permit records" in bundles
     # the story's own motion links point at the store this build was given
     assert BASE in bundles
 

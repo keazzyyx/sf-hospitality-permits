@@ -71,7 +71,8 @@ src/core/                           the shared foundation
   theme.ts                          get / set / toggle theme, "themechange" event, the flip button, <meta theme-color>
   env.ts                            hasWebGL(), reducedMotion(), onReducedMotionChange(), isTouch(), lowPower()
   visitor.ts                        hasVisited(key) / markVisited(key) / reset(key)
-  paths.ts                          sitePath(), dataUrl(), streetsUrl(), motionsUrl(), searchPage(), coveragePage()
+  paths.ts                          sitePath(), dataUrl(), entertainmentUrl(), streetsUrl(), motionsUrl(), searchPage(),
+                                    coveragePage()
   favicon.svg                       the icon: the double-ruled stamp, drawn in code
   search/                           mountSearch() and its parts (below)
   stamp/, world/, story/, props/    the stamp, the street grid, the scroll engine, the drawn objects (own READMEs)
@@ -82,6 +83,7 @@ src/data/story.json                 the fact sheet of the story's case (only wha
 public/data/                        the map's streets and motions (scripts/ makes them)
 e2e/                                c.spec.ts (the front page), parity.spec.ts (same results as the current site),
                                     search.spec.ts, robust.spec.ts, layout.spec.ts, perf.spec.ts, shots.spec.ts,
+                                    entertainment.spec.ts (the Entertainment Commission permit records),
                                     helpers/ (parity, cases)
 e2e-site/site.spec.ts               the public site's build against the live site (playwright.site.config.ts)
 tools/serve-site.mjs                a built site served as Vercel serves it (vercel.json's headers, the CSP)
@@ -152,12 +154,23 @@ the local page), `hash` (default `true`: the state lives in the URL hash, with t
 link from the live site works here; pass `false` if the page needs the hash), `headingLevel` (1 or 2),
 `coverageHref` (the coverage page: `sitePath("coverage/")`; the three coverage links only show when it is set),
 `slashKey` (default `true`: "/" puts the cursor in the field; the front page turns it off, since a single-key
-shortcut there could not be turned off). A condition read with no page opens its motion where the conditions begin
+shortcut there could not be turned off), `entertainmentUrl` (the Entertainment Commission permit records; default
+`entertainmentUrl()` of `paths.ts`, `""` leaves them out). A condition read with no page opens its motion where the conditions begin
 (`src/core/search/section-pages.json`), never at page 1. While typing, the first 12 cards are written with the
 keystroke and the rest of the page a frame later; the data is applied in a few tasks, not one.
 
-The root element also dispatches two bubbling events, for code that does not own the mount call: `cs:results`
-(`detail: { hits, state }`) after every search, and `cs:data` (`detail: { data }`) each time the data has
+**Entertainment Commission permit records.** When the search names an address or a street a record is at, the
+records show above the conditions in a section of their own (`[data-cs-ent]`, with `data-cs-ent-kind` "address" or
+"street" and `data-cs-ent-count`), and are read out after the count. They come from a second, small file
+(`tools/conditions-search/data/entertainment.json`, served at `data/entertainment.json` and matched by
+`tools/conditions-search/entertainment.js`, imported unchanged as `@conditions/entertainment`), fetched beside the
+conditions and never waited for: without it the search shows conditions only. They are not in `hits`, not in the
+count sentence and not in `getState()`, and the menus do not filter them. See "Entertainment Commission permit
+records" in `tools/conditions-search/README.md`.
+
+The root element also dispatches bubbling events, for code that does not own the mount call: `cs:results`
+(`detail: { hits, state }`) after every search, `cs:entertainment` (`detail: { data }`) once the permit records have
+loaded, and `cs:data` (`detail: { data }`) each time the data has
 loaded. Use `cs:data` rather than `search.data` for anything that should follow the data: if the first load
 fails the page offers "Try again", and a later success is only announced by the event (the pages fill the
 footer's facts this way). On every page that has the search, `window.showcase.search` is the handle and
