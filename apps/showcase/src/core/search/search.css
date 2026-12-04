@@ -427,6 +427,133 @@
   border-bottom-color: transparent;
 }
 
+/* ---- Entertainment Commission permit records: above the conditions, never among them ---------------------- */
+/* What is on file at the address or street the search names: a ledger of short entries under a cobalt label, so
+   it reads as another source and not as the first condition. */
+
+.cs-ent {
+  padding: 16px 0 14px var(--cs-gutter);
+  border-bottom: 1px solid var(--ink);
+}
+.cs-ent[hidden] {
+  display: none;
+}
+.cs-ent__label {
+  color: var(--line);
+}
+.cs-ent__title {
+  margin-top: 4px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.cs-ent__list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-ent__row {
+  padding: 10px 0 11px;
+  border-top: 1px solid var(--rule-quiet);
+}
+.cs-ent__name {
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.cs-ent__dba {
+  font-weight: 600;
+}
+.cs-ent__address {
+  margin-left: 6px;
+  color: var(--ink-2);
+}
+.cs-ent__facts {
+  margin: 2px 0 0;
+  max-width: var(--measure);
+  line-height: 20px;
+  color: var(--ink-2);
+}
+/* each fact is one piece, as on a card; the permit's own line may be long and wraps */
+.cs-ent__facts > div {
+  display: inline;
+  white-space: nowrap;
+}
+.cs-ent__facts > .cs-ent__permit {
+  white-space: normal;
+}
+.cs-ent__facts dd {
+  display: inline;
+  margin: 0;
+}
+.cs-ent__facts > div:not(:last-child)::after {
+  content: " ·";
+  white-space: pre;
+}
+.cs-ent__status {
+  color: var(--ink);
+  font-weight: 600;
+}
+.cs-ent__fold {
+  border-top: 1px solid var(--rule-quiet);
+  padding-top: 8px;
+}
+.cs-ent__fold + .cs-ent__fold {
+  margin-top: 8px;
+}
+.cs-ent__fold > summary {
+  width: max-content;
+  max-width: 100%;
+  min-height: 24px;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-data);
+  font-size: var(--fs-small);
+  line-height: 24px;
+  color: var(--line);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.cs-ent__fold > summary::-webkit-details-marker {
+  display: none;
+}
+.cs-ent__fold > summary::after {
+  content: " +";
+  white-space: pre;
+  display: inline-block;
+  text-decoration: none;
+}
+.cs-ent__fold[open] > summary::after {
+  content: " −";
+}
+.cs-ent__fold > summary:hover {
+  text-decoration-thickness: 2px;
+}
+.cs-ent__about p,
+.cs-ent__standard li {
+  max-width: 62ch;
+  font-size: var(--fs-note);
+  line-height: 24px;
+  color: var(--ink-2);
+}
+.cs-ent__about > p,
+.cs-ent__standard {
+  margin-top: 8px;
+}
+.cs-ent__about > .cs-ent__sublabel {
+  margin-top: 16px;
+  color: var(--ink);
+}
+.cs-ent__standard {
+  padding-left: 20px;
+}
+.cs-ent__about a {
+  color: var(--line);
+}
+
 /* ---- results: typeset excerpts ---------------------------------------------------------------------------- */
 
 .cs-results {
@@ -1044,6 +1171,7 @@
       "head head"
       "form form"
       "bar bar"
+      "ent coverage"
       "results coverage"
       "notes coverage";
   }
@@ -1072,6 +1200,9 @@
   .cs-bar {
     grid-area: bar;
     margin-top: 32px;
+  }
+  .cs-ent {
+    grid-area: ent;
   }
   .cs-results {
     grid-area: results;

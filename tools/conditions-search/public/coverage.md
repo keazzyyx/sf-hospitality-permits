@@ -33,7 +33,8 @@ data the page loads, so they always match what you can search.
 - Cases with no motion in Planning's hearing documents (listed in the table above).
 - Motions with no conditions section.
 - Cases decided before 1 January 2010, and cases decided after Planning's records were last copied.
-- Entertainment Commission permits and their conditions.
+- The conditions of Entertainment Commission permits. The Commission's permit records are a separate list, shown
+  above the conditions when a search names an address or a street; its coverage is at the end of this page.
 - Board of Appeals decisions.
 - State alcohol licence (ABC) conditions.
 - Building permits.

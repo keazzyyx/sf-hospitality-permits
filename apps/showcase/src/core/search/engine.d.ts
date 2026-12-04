@@ -106,6 +106,56 @@ declare module "@conditions/search" {
   export function searchIndex(all: Condition[]): unknown;
 }
 
+declare module "@conditions/entertainment" {
+  /** One row of the Entertainment Commission's list, as data/entertainment.json holds it. */
+  export interface EntertainmentRecord {
+    /** The row's number in the Commission's sheet (2 is the first record). */
+    row: number;
+    name: string;
+    /** The street address as the Commission wrote it. */
+    address: string;
+    /** The same address as a typed one is matched against: upper case, short street type, no unit. */
+    key: string;
+    status: string;
+    active: string[];
+    inactive: string[];
+    submitted: string;
+    issued: string | null;
+  }
+
+  export interface EntertainmentData {
+    about: string;
+    source: { agency: string; requested: string; exported: string; file: string; sha256: string; scope: string };
+    count: number;
+    addresses: number;
+    submitted_from: string;
+    submitted_to: string;
+    issued_from: string;
+    issued_to: string;
+    with_issue_date: number;
+    statuses: Record<string, number>;
+    codes: Record<string, string>;
+    standard_conditions: string[];
+    records: EntertainmentRecord[];
+  }
+
+  export interface EntertainmentFound {
+    kind: "address" | "street" | "";
+    /** The place for the heading: "1225 Folsom St", "Valencia St". */
+    where: string;
+    records: EntertainmentRecord[];
+  }
+
+  export const STANDARD_CONDITIONS_NOTE: string;
+  export function entertainmentAt(data: EntertainmentData | null | undefined, query: string): EntertainmentFound;
+  export function prepareEntertainment(data: EntertainmentData | null | undefined): unknown[];
+  export function daysToIssue(record: Pick<EntertainmentRecord, "submitted" | "issued">): number | null;
+  export function licenceLine(record: Pick<EntertainmentRecord, "active" | "inactive">, codes?: Record<string, string>): string;
+  export function entertainmentDay(iso: string | null | undefined): string;
+  export function entertainmentNotes(data: EntertainmentData | null | undefined): string[];
+  export function titleCase(text: string): string;
+}
+
 declare module "@conditions/coverage" {
   import type { ConditionsData } from "@conditions/search";
 

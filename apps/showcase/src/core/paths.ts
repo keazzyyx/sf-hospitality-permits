@@ -20,6 +20,12 @@ export function dataUrl(): string {
   return SITE?.files.conditions ?? sitePath("data/conditions.json");
 }
 
+/** Where the Entertainment Commission permit records are served: /data/entertainment.json (see vite.config.ts), or
+ *  the site's content-named copy. */
+export function entertainmentUrl(): string {
+  return SITE?.files.entertainment ?? sitePath("data/entertainment.json");
+}
+
 /** The map's two files: the streets and the motions. */
 export function streetsUrl(): string {
   return SITE?.files.streets ?? sitePath("data/sf-streets.bin");

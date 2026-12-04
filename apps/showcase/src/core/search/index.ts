@@ -26,8 +26,17 @@ import {
 } from "@conditions/search";
 import type { CardTarget, Condition, ConditionsData, FilterState, StateKey, Term } from "@conditions/search";
 import { coverageSentences, day } from "@conditions/coverage";
+import {
+  STANDARD_CONDITIONS_NOTE,
+  daysToIssue,
+  entertainmentAt,
+  entertainmentDay,
+  entertainmentNotes,
+  licenceLine,
+} from "@conditions/entertainment";
+import type { EntertainmentData, EntertainmentRecord } from "@conditions/entertainment";
 import { onReducedMotionChange, reducedMotion } from "../env";
-import { dataUrl as defaultDataUrl } from "../paths";
+import { dataUrl as defaultDataUrl, entertainmentUrl as defaultEntertainmentUrl } from "../paths";
 import { hasProgress, loadConditions, type DataHandle, type LoadProgress } from "./load";
 import { PDF_BASE_URL, atPage, pdfUrl, publicPdf } from "./pdf";
 import SECTION_PAGES from "./section-pages.json";
@@ -65,6 +74,9 @@ export interface SearchDataDetail {
 export interface MountSearchOptions {
   /** Where the data is. Default: data/conditions.json under the site root. */
   dataUrl?: string;
+  /** Where the Entertainment Commission permit records are. Default: data/entertainment.json under the site root.
+   *  "" leaves them out: the search then shows conditions only. */
+  entertainmentUrl?: string;
   /** Where the motion PDFs are: <pdfBase><record>.pdf. Default: the public store. "" keeps the data's own links. */
   pdfBase?: string;
   /** The data, when the page has already started loading it (loadConditions() gives progress as well). */
@@ -124,6 +136,8 @@ const KIND_LABEL: Record<string, string> = {
   boilerplate: "Approval boilerplate",
 };
 const PAGE = 50;
+/** A street search shows this many Entertainment Commission records; the rest open with "Show the other N". */
+const ENT_FIRST = 6;
 /** While typing, this many cards are written with the keystroke, the rest of the page a frame later. */
 const FIRST_CARDS = 12;
 const PLACEHOLDER = "e.g. odor, amplified music, 10 p.m., outdoor seating, patrons, 2351 Mission";
@@ -183,6 +197,12 @@ function breathe(): Promise<void> {
   const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
   if (typeof scheduler?.yield === "function") return scheduler.yield().catch(() => {});
   return new Promise(resolve => window.setTimeout(resolve, 0));
+}
+
+/** The Entertainment Commission records, when what arrived has their shape (anything else is left out). */
+function usableEntertainment(d: unknown): d is EntertainmentData {
+  const x = d as Partial<EntertainmentData> | null;
+  return Boolean(x && Array.isArray(x.records) && x.codes && typeof x.codes === "object" && x.source && Array.isArray(x.standard_conditions));
 }
 
 function usable(d: unknown): d is ConditionsData {
@@ -301,6 +321,8 @@ function template(uid: string, level: 1 | 2, slash = true): string {
   </div>
   <p class="vh" data-cs-live role="status" aria-live="polite" aria-atomic="true"></p>
 
+  <section class="cs-ent" aria-label="Entertainment Commission permit records" data-cs-ent hidden></section>
+
   <section class="cs-results" id="${uid}-results" aria-label="Conditions found" data-cs-results>${LOADING}
   </section>
 
@@ -359,10 +381,15 @@ export function mountSearch(root: HTMLElement, opts: MountSearchOptions = {}): S
   hiddenLine.append(hiddenText, showAll);
   const reset = find<HTMLButtonElement>("[data-cs-reset]");
   const results = find<HTMLElement>("[data-cs-results]");
+  const entBox = find<HTMLElement>("[data-cs-ent]");
   const notes = find<HTMLElement>("[data-cs-notes]");
   const folds = [...root.querySelectorAll<HTMLButtonElement>("[data-cs-fold]")];
 
   let data: ConditionsData | null = null;
+  // the Entertainment Commission permit records: a second, small file, never needed for the conditions
+  let ent: EntertainmentData | null = null;
+  /** What the records' panel shows now (the records, by row), so typing more words does not redraw it. */
+  let entShown = "";
   let all: Condition[] = [];
   let shown = PAGE;
   // the card the applied hash points at: shown, marked and scrolled to by the next render, then forgotten
@@ -538,6 +565,71 @@ export function mountSearch(root: HTMLElement, opts: MountSearchOptions = {}): S
     }<div class="cs-empty__ways">${way}${examples}</div></div>`;
   }
 
+  // ---- Entertainment Commission permit records --------------------------------------------------------------
+  // Shown above the conditions when the search names an address or a street a record is at. A separate dataset:
+  // never counted in the count sentence, never filtered by the menus, and with no conditions of its own.
+  function entRow(r: EntertainmentRecord, codes: Record<string, string>): string {
+    const days = daysToIssue(r);
+    const issued = r.issued
+      ? ` <div><dt class="vh">Issued</dt><dd>Issued&nbsp;<time datetime="${esc(r.issued)}">${esc(entertainmentDay(r.issued))}</time>${
+          days === null ? "" : `, ${plural(days, "day")} later`
+        }</dd></div>`
+      : "";
+    return (
+      `<li class="cs-ent__row" data-cs-ent-row data-row="${esc(r.row)}" data-status="${esc(r.status)}">` +
+      `<p class="cs-ent__name"><span class="cs-ent__dba">${esc(r.name)}</span> <span class="cs-ent__address data">${esc(r.address)}</span></p>` +
+      `<dl class="cs-ent__facts data">` +
+      `<div><dt class="vh">Permit status</dt><dd class="cs-ent__status">${esc(r.status)}</dd></div> ` +
+      `<div class="cs-ent__permit"><dt class="vh">Permit</dt><dd>${esc(licenceLine(r, codes))}</dd></div> ` +
+      `<div><dt class="vh">Submitted</dt><dd>Submitted&nbsp;<time datetime="${esc(r.submitted)}">${esc(entertainmentDay(r.submitted))}</time></dd></div>` +
+      issued +
+      `</dl></li>`
+    );
+  }
+
+  /** Draw the records the search finds, or put the panel away. Returns what to read out ("" when there are none). */
+  function drawEntertainment(q: string): string {
+    const match = ent ? entertainmentAt(ent, q) : null;
+    if (!ent || !match || !match.kind) {
+      if (entShown) {
+        entShown = "";
+        entBox.hidden = true;
+        entBox.innerHTML = "";
+        delete entBox.dataset.csEntKind;
+        delete entBox.dataset.csEntCount;
+      }
+      return "";
+    }
+    const { kind, where, records } = match;
+    const title = `${plural(records.length, "record")} ${kind === "address" ? "at" : "on"} ${where}`;
+    const said = `${plural(records.length, "Entertainment Commission permit record")} ${kind === "address" ? "at" : "on"} ${where}`;
+    const key = `${kind}|${where}|${records.map(r => r.row).join(",")}`;
+    if (key === entShown) return said;
+    entShown = key;
+    const codes = ent.codes;
+    const first = kind === "street" && records.length > ENT_FIRST + 1 ? ENT_FIRST : records.length;
+    const more = records.length - first;
+    const coverage = opts.coverageHref ? ` <a href="${esc(opts.coverageHref)}#entertainment">Coverage</a>.` : "";
+    entBox.innerHTML =
+      `<header class="cs-ent__head"><p class="label cs-ent__label">Entertainment Commission permit records</p>` +
+      `<h${level + 1} class="cs-ent__title" data-cs-ent-title>${esc(title)}</h${level + 1}></header>` +
+      `<ol class="cs-ent__list" data-cs-ent-list>${records.slice(0, first).map(r => entRow(r, codes)).join("")}</ol>` +
+      (more > 0
+        ? `<details class="cs-ent__fold cs-ent__rest" data-cs-ent-rest><summary>Show the other ${n(more)} records</summary>` +
+          `<ol class="cs-ent__list" start="${first + 1}">${records.slice(first).map(r => entRow(r, codes)).join("")}</ol></details>`
+        : "") +
+      `<details class="cs-ent__fold cs-ent__about" data-cs-ent-about><summary>About these records</summary>` +
+      entertainmentNotes(ent).map(line => `<p>${esc(line)}</p>`).join("") +
+      `<p class="label cs-ent__sublabel">What every one of these permits requires</p>` +
+      `<ol class="cs-ent__standard">${ent.standard_conditions.map(line => `<li>${esc(line)}</li>`).join("")}</ol>` +
+      `<p>${esc(STANDARD_CONDITIONS_NOTE)}${coverage}</p>` +
+      `</details>`;
+    entBox.dataset.csEntKind = kind;
+    entBox.dataset.csEntCount = String(records.length);
+    entBox.hidden = false;
+    return said;
+  }
+
   // ---- the search --------------------------------------------------------------------------------------------
   function render(typed = false): void {
     if (!data || destroyed) return;
@@ -602,7 +694,8 @@ export function mountSearch(root: HTMLElement, opts: MountSearchOptions = {}): S
         }
       }
     }
-    say(said, typed);
+    const entSaid = drawEntertainment(f.q);
+    say(entSaid ? `${said.replace(/\.$/, "")}. ${entSaid}` : said, typed);
     const cost = performance.now() - started;
     if (typed) typingCost = cost;
     wrap.dataset.csRenderMs = cost.toFixed(1);
@@ -869,6 +962,7 @@ export function mountSearch(root: HTMLElement, opts: MountSearchOptions = {}): S
     window.clearTimeout(timer);
     window.clearTimeout(hashTimer);
     window.clearTimeout(liveTimer);
+    drawEntertainment("");
     wrap.dataset.csState = "error";
     // the field keeps its text (a link's search, or what was typed) but cannot be used until the data is here
     input.readOnly = true;
@@ -921,6 +1015,25 @@ export function mountSearch(root: HTMLElement, opts: MountSearchOptions = {}): S
     input.readOnly = false;
     input.focus({ preventScroll: true });
     load(own).catch(() => {});
+  }
+
+  // The Entertainment Commission records load beside the conditions and are never waited for: without them (a
+  // failed download, a file of another shape) the search shows conditions only, as it did before it had them.
+  const entUrl = opts.entertainmentUrl ?? defaultEntertainmentUrl();
+  if (entUrl) {
+    fetch(entUrl, { signal })
+      .then(res => (res.ok ? (res.json() as Promise<unknown>) : null))
+      .then(d => {
+        if (destroyed || !usableEntertainment(d)) return;
+        ent = d;
+        root.dispatchEvent(new CustomEvent("cs:entertainment", { detail: { data: d }, bubbles: true }));
+        // the search already on the page may name an address: show its records, and read them out
+        if (ready) {
+          const said = drawEntertainment(read().q);
+          if (said) say(`${(live.textContent ?? "").replace(/\.$/, "")}. ${said}`.replace(/^\. /, ""), false);
+        }
+      })
+      .catch(() => {});
   }
 
   if (!opts.data) own = loadConditions(url, __DATA_FACTS__.bytes);

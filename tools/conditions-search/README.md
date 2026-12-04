@@ -68,13 +68,15 @@ again.
 - Motions with no conditions section.
 - Cases decided before 1 Jan 2010, and cases decided after Planning's records were last copied (the date is on
   `coverage.html`).
-- Entertainment Commission permits and their conditions.
+- The conditions of Entertainment Commission permits.
 - Board of Appeals decisions.
 - ABC (state alcohol licence) conditions.
 - Building permits.
 - Approvals made without a Planning Commission motion, such as administrative approvals.
 
-Entertainment Commission data, when it arrives, is a separate dataset. It will not be merged into this page.
+Entertainment Commission permit records are a separate dataset. They are not merged into the conditions: the public
+site shows them above the conditions when a search names an address or a street (the section "Entertainment
+Commission permit records" below), and this local page does not show them.
 
 ### Known gaps
 
@@ -233,6 +235,61 @@ What the page does about it:
   that speak of noise, sound or amplified music.
 - The tests check every synonym group on made-up conditions (so "security guard" finds security personnel and
   security staff, and not Department staff or law enforcement personnel) and on the real data.
+
+## Entertainment Commission permit records
+
+A second, separate dataset: the San Francisco Entertainment Commission's response to a public-records request made
+on 10 November 2026 (its spreadsheet is dated 19 November 2026). One record per row of the Commission's list of
+permit applications received from 1 January 2019 for Place of Entertainment (POE), Limited Live Performance (LLP),
+Extended Hours Premises (EHP) and Fixed Place Outdoor Amplified Sound (FPAS) permits: the business, the street
+address, the permit status on the Commission's list (Active, Closed, Withdrawn, Denied, Pending), the licence types
+on the record (active and inactive), the date submitted and, for most applications submitted from 2023 on, the date
+issued. The city's public dataset of these permits lists active permits only, with no dates.
+
+**What it is not.** The records carry no conditions of their own (the Commission sent its blank Place of
+Entertainment permit instead, and wrote that the other three permits carry the same standard conditions: the data
+file says in plain words what that permit requires, as a summary). The status is the Commission's, as of its list,
+not the outcome of the original application. No withdrawn or denied record has a date, and no record submitted
+before 2023 has an issuance date. An address with no record may still hold a permit applied for before 2019.
+
+**Files.**
+
+- `data/entertainment-source.csv`: the sheet's cells as plain text, every row and column as the Commission wrote
+  them (dates as YYYY-MM-DD), without the workbook's own properties.
+- `data/entertainment.json`: what the page loads, written by `scripts/validation/build_entertainment_index.py`
+  (standard library only; `--check` exits 1 when the file is out of date). Per record: the sheet's row number, the
+  name and address as written (spaces trimmed), the address in a normalised form (`key`: upper case, the street
+  type short, a suite or unit taken off), the status, the two licence lists, the two dates. No row is dropped and no
+  value is added. The head of the file gives the counts, the source (with the workbook's SHA-256), the licence
+  codes in words, and the standard conditions.
+- `entertainment.js`: how a search finds a record, and the lines a record shows. The page and the tests both load it.
+
+**Where it shows.** On the public site (the `apps/showcase` front end), above the conditions and under its own
+heading, when the search names an address or a street a record is at. An address lists its records newest first;
+a street lists every record on it by house number, the first six open. The records are never counted in the count
+sentence, the menus do not filter them, and a records file that cannot be loaded leaves the search exactly as it
+was. The coverage page has a section for them, drawn from the same file. The public build publishes the file byte
+for byte under a name made from its content, and stops when it is out of date with the source sheet. This local
+page (`index.html`) and the classic front end do not show the records.
+
+**How a record is found** (`entertainmentAt` in `entertainment.js`). By where it is, never by words in it:
+
+- An address: the house number followed by the street, with or without the street type, among other words
+  ("1225 Folsom", "1225 Folsom St", "1225 Folsom Street noise"). A typed street type must be the record's own
+  ("1225 Folsom Ave" finds nothing). A unit letter after the house number may be typed or left out.
+- A street: its name with its type ("Valencia St", "Valencia Street noise"), or its name as the whole search
+  ("Valencia"). A street name among other words ("front door", "main entrance", "Mission noise") is not a street
+  search, so an ordinary word that is also a street never brings records up; and a house number no record has
+  ("1300 Folsom St") finds nothing, because the visitor asked about one address.
+- A place the Commission wrote without a house number ("Pier 48"): its words, side by side.
+- Directions, ordinals and street types are read as the conditions search reads them (`streetOf` in `search.js`):
+  "W Portal" is West Portal, "09Th" and "ninth" are 9th, "24 St" is 24th St, and Van Ness Ave is not South Van
+  Ness Ave.
+
+**Tests.** `tests/entertainment.test.mjs` (the matching rules on made-up records and on the real file; every
+record with a house number is found by its own address as written; the file's counts; nothing in it the public
+site refuses), `apps/api/tests/test_entertainment_index.py` (the builder, row for row against the sheet, and the
+public build's guards), and `apps/showcase/e2e/entertainment.spec.ts` (the page).
 
 ## Text quality
 

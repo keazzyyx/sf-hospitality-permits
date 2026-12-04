@@ -11,7 +11,7 @@ declare const __SITE__: {
   /** Where the motion PDFs are (<pdfBase><record>.pdf): the store the build pointed the data at. */
   pdfBase: string;
   /** The content-named files the pages load, root-relative. */
-  files: { conditions: string; motions: string; streets: string; coverage: string };
+  files: { conditions: string; entertainment: string; motions: string; streets: string; coverage: string };
   /** The two pages. */
   pages: { search: string; coverage: string };
 } | null;

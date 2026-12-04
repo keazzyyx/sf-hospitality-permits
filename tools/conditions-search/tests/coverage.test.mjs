@@ -107,7 +107,7 @@ test("a link to a section of the detail page (coverage.html#reviewed-list) lands
 test("the README's Coverage section exists, renders, and its numbers match the data", () => {
   const section = markdownSection(readme, "Coverage");
   assert.ok(section.length > 500, "README has a ## Coverage section");
-  assert.match(section, /Entertainment Commission data, when it arrives, is a separate dataset\. It will not be merged/);
+  assert.match(section, /Entertainment Commission permit records are a separate dataset\. They are not merged into the conditions/);
   const out = renderMarkdown(section);
   assert.match(out, /<h3 id="what-is-included">/);
   assert.match(out, /<ol>/);

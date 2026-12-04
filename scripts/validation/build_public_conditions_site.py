@@ -8,7 +8,10 @@ Two front ends over the same public data (--front):
   prepares the public data (below), then runs `pnpm --dir apps/showcase exec vite build --mode site` against it
   (vite_site: SHOWCASE_DATA, SHOWCASE_COVERAGE_MD and SHOWCASE_CONTACT, in a temporary folder), which writes
   index.html, coverage.html and assets/: Vite's scripts, styles, fonts and icon (assets/<name>-<hash>.<ext>), and the
-  data files named by their content as below (the search data, the map's streets and motions, the coverage text).
+  data files named by their content as below (the search data, the map's streets and motions, the coverage text,
+  and the Entertainment Commission permit records the search shows beside an address:
+  tools/conditions-search/data/entertainment.json, published byte for byte as scripts/validation/
+  build_entertainment_index.py wrote it; the build stops when it is out of date with its source sheet).
   The search logic is tools/conditions-search/search.js itself, imported unchanged, so the results are the live
   page's; the data file is byte for byte the one the classic front end publishes (same name, same hash).
 - "classic": tools/conditions-search's plain page, byte for byte as deployed until 2026-11-17 (kept so that the old
@@ -720,8 +723,13 @@ C_ASSET = re.compile(r"assets/(?:[\w.-]+-[\w-]{8}\.(?:js|css|woff2|svg)|[\w-]+\.
 # prints the project sponsor's name and address): the page its conditions begin on, by record.
 SECTION_PAGES = SHOWCASE / "src" / "core" / "search" / "section-pages.json"
 TEXT_SUFFIXES = (".html", ".js", ".css", ".json", ".md", ".svg", ".txt")
-# The C build's own data files beside the search data: the map (its streets and motions) and the coverage text.
-C_DATA = {"motions": "json", "sf-streets": "bin", "coverage": "md", "conditions": "json"}
+# The C build's own data files beside the search data: the map (its streets and motions), the coverage text and
+# the Entertainment Commission permit records.
+C_DATA = {"motions": "json", "sf-streets": "bin", "coverage": "md", "conditions": "json", "entertainment": "json"}
+# The Entertainment Commission permit records the C front end shows beside an address search: a separate dataset
+# (build_entertainment_index.py), published as it is in the repository. The classic front end does not show it.
+ENTERTAINMENT = SRC / "data" / "entertainment.json"
+ENTERTAINMENT_REL = "data/entertainment.json"
 # The snippet of Vercel Web Analytics that comes before ANALYTICS_SCRIPT on both live pages (the queue).
 ANALYTICS_QUEUE = 'window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };'
 
@@ -936,10 +944,28 @@ def c_files(data: dict, coverage_md: str, base: str = PDF_BASE_URL) -> dict[str,
         name = fingerprinted_name(rel, body)
         if files.get(name) != body.encode("utf-8"):
             sys.exit(f"build_public_conditions_site: the C build does not carry {rel} as {name}, byte for byte")
+    # the Entertainment Commission records: the repository's own file, byte for byte, under its content name
+    entertainment = ENTERTAINMENT.read_text(encoding="utf-8")
+    name = fingerprinted_name(ENTERTAINMENT_REL, entertainment)
+    if files.get(name) != entertainment.encode("utf-8"):
+        sys.exit(f"build_public_conditions_site: the C build does not carry {ENTERTAINMENT_REL} as {name}, byte for byte")
     if "vercel.json" in files:
         sys.exit("build_public_conditions_site: the Vite site build wrote a vercel.json of its own")
     files["vercel.json"] = vercel_json().encode("utf-8")
     return files
+
+
+def entertainment_out_of_date() -> str:
+    """Why data/entertainment.json may not be published ("" when it may): it must be what
+    build_entertainment_index.py makes of the Commission's sheet today, so the site never shows records the
+    repository's copy of the sheet does not hold."""
+    import build_entertainment_index as entertainment  # noqa: PLC0415 (next to this script, on sys.path above)
+
+    expected = entertainment.text(entertainment.index(entertainment.read_source()))
+    if not ENTERTAINMENT.exists() or ENTERTAINMENT.read_text(encoding="utf-8") != expected:
+        return (f"{ENTERTAINMENT_REL} is out of date with entertainment-source.csv: "
+                "run the Entertainment Commission index builder again")  # fmt: skip
+    return ""
 
 
 # ---- the guards ----------------------------------------------------------------------------------------------------
@@ -1109,6 +1135,9 @@ def build(out: Path, pdf_base_url: str = PDF_BASE_URL, manifest: Path | None = N
     if front == "classic":
         files = {rel: text.encode() for rel, text in classic_files(data, coverage_md).items()}
     else:
+        stale = entertainment_out_of_date()
+        if stale:
+            sys.exit(f"build_public_conditions_site: the site was not written:\n{stale}")
         files = c_files(data, coverage_md, base)
     withheld, withheld_from = withheld_strings(source)
     problems = check_site(files, data, base, front, withheld, browse=front == "c")

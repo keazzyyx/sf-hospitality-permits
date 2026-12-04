@@ -54,6 +54,7 @@ function publicMotions(): string {
 
 interface SiteFiles {
   conditions: string;
+  entertainment: string;
   motions: string;
   streets: string;
   coverage: string;
@@ -73,6 +74,10 @@ export default defineConfig(({ mode }) => {
   // build always passes the public build's own).
   const dataFile = resolve(env("SHOWCASE_DATA", site) ?? resolve(tool, "data/conditions.json"));
   const DATA_PATH = "data/conditions.json";
+  // The Entertainment Commission permit records the search shows beside an address: a separate, small data file,
+  // always the repository's own (tools/conditions-search/data/entertainment.json; nothing in it is withheld).
+  const entertainmentFile = resolve(tool, "data/entertainment.json");
+  const ENTERTAINMENT_PATH = "data/entertainment.json";
 
   /** The counts the pages show before the data has loaded ("Reading 352 motions…"), and the file's size, which is
    *  the progress total when the transfer is compressed and Content-Length cannot be used. */
@@ -87,17 +92,20 @@ export default defineConfig(({ mode }) => {
   const siteSources: { fileName: string; source: Buffer | string }[] = [];
   if (site) {
     const conditions = readFileSync(dataFile);
+    const entertainment = readFileSync(entertainmentFile);
     const coverage = readFileSync(resolve(env("SHOWCASE_COVERAGE_MD", true)!));
     const streets = readFileSync(resolve(here, "public/data/sf-streets.bin"));
     const motions = publicMotions();
     const files: SiteFiles = {
       conditions: hashedName("conditions", "json", conditions),
+      entertainment: hashedName("entertainment", "json", entertainment),
       motions: hashedName("motions", "json", motions),
       streets: hashedName("sf-streets", "bin", streets),
       coverage: hashedName("coverage", "md", coverage),
     };
     siteSources.push(
       { fileName: files.conditions, source: conditions },
+      { fileName: files.entertainment, source: entertainment },
       { fileName: files.motions, source: motions },
       { fileName: files.streets, source: streets },
       { fileName: files.coverage, source: coverage },
@@ -113,28 +121,33 @@ export default defineConfig(({ mode }) => {
     };
   }
 
-  /** Serves the data file at /data/conditions.json in dev and writes it to dist/data/ on build. No copy is kept in
-   *  this app's folders. (The site build writes its own content-named copy instead.) */
+  /** Serves the data files at /data/conditions.json and /data/entertainment.json in dev and writes them to
+   *  dist/data/ on build. No copy is kept in this app's folders. (The site build writes its own content-named
+   *  copies instead.) */
   function conditionsData(): Plugin {
     return {
       name: "showcase:conditions-data",
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
           const path = (req.url ?? "").split("?")[0];
-          if (path !== `/${DATA_PATH}`) return next();
-          const size = statSync(dataFile).size;
+          const file = path === `/${DATA_PATH}` ? dataFile : path === `/${ENTERTAINMENT_PATH}` ? entertainmentFile : null;
+          if (!file) return next();
+          const size = statSync(file).size;
           res.statusCode = 200;
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           res.setHeader("Content-Length", String(size));
           res.setHeader("Cache-Control", "no-cache");
           if (req.method === "HEAD") return void res.end();
-          createReadStream(dataFile).pipe(res);
+          createReadStream(file).pipe(res);
         });
       },
       generateBundle() {
         if (site) {
           for (const file of siteSources) this.emitFile({ type: "asset", fileName: file.fileName, source: file.source });
-        } else this.emitFile({ type: "asset", fileName: DATA_PATH, source: readFileSync(dataFile) });
+        } else {
+          this.emitFile({ type: "asset", fileName: DATA_PATH, source: readFileSync(dataFile) });
+          this.emitFile({ type: "asset", fileName: ENTERTAINMENT_PATH, source: readFileSync(entertainmentFile) });
+        }
       },
     };
   }
@@ -317,6 +330,7 @@ export default defineConfig(({ mode }) => {
         // the search logic and the coverage note, imported unchanged from the current site (no copy, no fork)
         { find: "@conditions/search", replacement: resolve(tool, "search.js") },
         { find: "@conditions/coverage", replacement: resolve(tool, "coverage.js") },
+        { find: "@conditions/entertainment", replacement: resolve(tool, "entertainment.js") },
       ],
     },
     server: {
