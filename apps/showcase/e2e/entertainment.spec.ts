@@ -155,10 +155,28 @@ test.describe("about these records", () => {
 
   test("the coverage page has the section the link opens", async ({ page }) => {
     await page.goto("/coverage/#entertainment");
-    const section = page.locator("#entertainment");
+    const section = page.locator("[data-coverage-entertainment]");
     await expect(section).toBeVisible();
-    await expect(section).toContainText("Entertainment Commission permit records");
-    await expect(section).toContainText("442");
+    await expect(page.locator("h2#entertainment")).toHaveText("Entertainment Commission permit records");
+    await expect(page.locator("h2#entertainment")).toBeInViewport();
+    // the numbers are the records file's own
+    await expect(section).toContainText("442 permit application records submitted 16 Jan 2019 to 20 Jul 2026");
+    const table = section.locator("table");
+    await expect(table.locator("tbody tr")).toHaveCount(7);
+    await expect(table).toContainText("Withdrawn");
+    await expect(table.locator("tbody tr").nth(5)).toContainText("442");
+    await expect(table.locator("tbody tr").nth(5)).toContainText("409 addresses");
+    await expect(table.locator("tbody tr").nth(6)).toContainText("266");
+    await expect(section.locator("ol li")).toHaveCount(5);
+    await expect(section).toContainText("How a record is found");
+  });
+
+  test("the coverage page without the records file shows the rest and no empty section", async ({ page }) => {
+    await page.route(RECORDS, route => route.fulfill({ status: 404, body: "not found" }));
+    await page.goto("/coverage/");
+    await page.locator("[data-coverage-review] tbody tr").first().waitFor();
+    await expect(page.locator("[data-coverage-entertainment]")).toBeHidden();
+    await expect(page.getByRole("heading", { level: 2, name: "Reviewed list" })).toBeVisible();
   });
 });
 
